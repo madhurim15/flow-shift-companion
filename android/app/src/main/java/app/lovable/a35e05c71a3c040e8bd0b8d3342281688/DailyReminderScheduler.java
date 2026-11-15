@@ -27,6 +27,7 @@ public class DailyReminderScheduler extends BroadcastReceiver {
     private static final String TAG = "FlowFocus";
     private static final String PREFS_NAME = "flowfocus_daily_reminders";
     private static final String CHANNEL_ID = "flowfocus_daily_reminder";
+    private static final long MIN_REMINDER_INTERVAL_MS = 30L * 60 * 1000;
     
     // Request codes for each reminder type
     public static final int MORNING_REQUEST_CODE = 1001;
@@ -85,6 +86,29 @@ public class DailyReminderScheduler extends BroadcastReceiver {
         Log.i(TAG, "DailyReminderScheduler.onReceive: " + action);
         
         if (action != null) {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String today = getTodayKey();
+            String firedKey = "last_fired_" + action;
+            if (today.equals(prefs.getString(firedKey, ""))) {
+                Log.i(TAG, "Skipping duplicate " + action + " reminder for " + today);
+                rescheduleReminder(context, action);
+                return;
+            }
+
+            long lastDelivery = prefs.getLong("last_delivery_time", 0L);
+            long now = System.currentTimeMillis();
+            if (lastDelivery > 0 && now - lastDelivery < MIN_REMINDER_INTERVAL_MS) {
+                Log.i(TAG, "Skipping closely grouped " + action + " reminder");
+                prefs.edit().putString(firedKey, today).apply();
+                rescheduleReminder(context, action);
+                return;
+            }
+
+            prefs.edit()
+                .putString(firedKey, today)
+                .putLong("last_delivery_time", now)
+                .apply();
+
             // Acquire wake lock to ensure notification is shown
             PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
             PowerManager.WakeLock wakeLock = pm.newWakeLock(
@@ -109,6 +133,7 @@ public class DailyReminderScheduler extends BroadcastReceiver {
      * Schedule all 4 daily reminders using native AlarmManager
      */
     public static void scheduleAllReminders(Context context) {
+        cancelAllReminders(context);
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         
         String morningTime = prefs.getString("morning_time", DEFAULT_MORNING);
@@ -117,14 +142,52 @@ public class DailyReminderScheduler extends BroadcastReceiver {
         String nightTime = prefs.getString("night_time", DEFAULT_NIGHT);
         
         Log.i(TAG, "Scheduling all daily reminders - M:" + morningTime + " A:" + afternoonTime + " E:" + eveningTime + " N:" + nightTime);
+
+        // Create the channel before alarms can fire.
+        createNotificationChannel(context);
         
         scheduleReminder(context, "morning", morningTime, MORNING_REQUEST_CODE);
         scheduleReminder(context, "afternoon", afternoonTime, AFTERNOON_REQUEST_CODE);
         scheduleReminder(context, "evening", eveningTime, EVENING_REQUEST_CODE);
         scheduleReminder(context, "night", nightTime, NIGHT_REQUEST_CODE);
         
-        // Create notification channel
+    }
+
+    /**
+     * Preserve existing alarms across monitoring-service restarts; only fill missing alarms.
+     */
+    public static void ensureRemindersScheduled(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         createNotificationChannel(context);
+
+        ensureReminderScheduled(context, "morning", prefs.getString("morning_time", DEFAULT_MORNING), MORNING_REQUEST_CODE);
+        ensureReminderScheduled(context, "afternoon", prefs.getString("afternoon_time", DEFAULT_AFTERNOON), AFTERNOON_REQUEST_CODE);
+        ensureReminderScheduled(context, "evening", prefs.getString("evening_time", DEFAULT_EVENING), EVENING_REQUEST_CODE);
+        ensureReminderScheduled(context, "night", prefs.getString("night_time", DEFAULT_NIGHT), NIGHT_REQUEST_CODE);
+    }
+
+    private static void ensureReminderScheduled(Context context, String type, String time, int requestCode) {
+        Intent intent = new Intent(context, DailyReminderScheduler.class);
+        PendingIntent pendingIntent = PendingIntent.getBroadcast(
+            context, requestCode, intent,
+            PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
+        );
+        if (pendingIntent == null) {
+            scheduleReminder(context, type, time, requestCode);
+        } else {
+            Log.i(TAG, "Keeping existing " + type + " reminder alarm");
+        }
+    }
+
+    private static String getTodayKey() {
+        Calendar calendar = Calendar.getInstance();
+        return String.format(
+            java.util.Locale.US,
+            "%04d-%02d-%02d",
+            calendar.get(Calendar.YEAR),
+            calendar.get(Calendar.MONTH) + 1,
+            calendar.get(Calendar.DAY_OF_MONTH)
+        );
     }
     
     /**

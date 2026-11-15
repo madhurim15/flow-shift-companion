@@ -93,48 +93,43 @@ public class UsageStatsHelper {
    * Open Usage Access settings screen with fallbacks for different OEMs
    */
   public static void openUsageAccessSettings(Activity activity, Context ctx) {
-    boolean opened = false;
+    boolean onePlusOrOppo = "oneplus".equalsIgnoreCase(Build.MANUFACTURER)
+      || "oppo".equalsIgnoreCase(Build.MANUFACTURER)
+      || Build.MODEL.toLowerCase(java.util.Locale.ROOT).contains("oneplus");
 
-    // Try direct Usage Access settings
+    // OxygenOS/ColorOS works more reliably when the selected app is included in the request.
+    if (onePlusOrOppo) {
+      Intent appSpecificUsageSettings = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+      appSpecificUsageSettings.setData(Uri.fromParts("package", ctx.getPackageName(), null));
+      if (tryStartSettings(activity, ctx, appSpecificUsageSettings)) return;
+    }
+
+    Intent usageSettings = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+    usageSettings.setData(Uri.fromParts("package", ctx.getPackageName(), null));
+    if (tryStartSettings(activity, ctx, usageSettings)) return;
+
+    // Some Android builds ignore a package URI for this action; retry the standard screen.
+    if (tryStartSettings(activity, ctx, new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))) return;
+    if (tryStartSettings(activity, ctx, new Intent(Settings.ACTION_SETTINGS))) return;
+
+    // Last resort: app details, where users can reach Special app access manually.
+    Intent appDetails = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+    appDetails.setData(Uri.fromParts("package", ctx.getPackageName(), null));
+    tryStartSettings(activity, ctx, appDetails);
+  }
+
+  private static boolean tryStartSettings(Activity activity, Context ctx, Intent intent) {
     try {
-      Intent intent = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
       if (activity != null) {
         activity.startActivity(intent);
       } else {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         ctx.startActivity(intent);
       }
-      opened = true;
-    } catch (Exception e) { /* fallback below */ }
-
-    // Fallback: general security settings (some OEMs route from here)
-    if (!opened) {
-      try {
-        Intent intent = new Intent(Settings.ACTION_SECURITY_SETTINGS);
-        if (activity != null) {
-          activity.startActivity(intent);
-        } else {
-          intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-          ctx.startActivity(intent);
-        }
-        opened = true;
-      } catch (Exception e) { /* fallback below */ }
-    }
-
-    // Last resort: app details -> user can navigate to "Special app access" > "Usage data access"
-    if (!opened) {
-      try {
-        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-        intent.setData(Uri.fromParts("package", ctx.getPackageName(), null));
-        if (activity != null) {
-          activity.startActivity(intent);
-        } else {
-          intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-          ctx.startActivity(intent);
-        }
-      } catch (Exception e) {
-        // Could not open any settings screen
-      }
+      return true;
+    } catch (Exception e) {
+      android.util.Log.w("FlowFocus", "Could not open settings action " + intent.getAction(), e);
+      return false;
     }
   }
 

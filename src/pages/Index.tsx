@@ -28,6 +28,7 @@ import { useDiceSystem, CompletionResult } from "@/hooks/useDiceSystem";
 import { toast } from "@/hooks/use-toast";
 import type { NudgeResponseType } from "@/data/nudgeResponses";
 import { TrialBanner } from "@/components/TrialBanner";
+import { getDurationFromAction } from "@/utils/actionDuration";
 export type Mood = {
   id: string;
   label: string;
@@ -291,32 +292,6 @@ const Index = () => {
     setAppState("mood-selection");
   };
 
-  // Helper function to determine duration from action text
-  const getDurationFromAction = (action: string): number => {
-    const lowerAction = action.toLowerCase();
-
-    // Look for time indicators in the action text
-    if (lowerAction.includes('2-min') || lowerAction.includes('2 min')) return 120;
-    if (lowerAction.includes('5-min') || lowerAction.includes('5 min')) return 300;
-    if (lowerAction.includes('10-min') || lowerAction.includes('10 min')) return 600;
-    if (lowerAction.includes('15-min') || lowerAction.includes('15 min')) return 900;
-    if (lowerAction.includes('20-min') || lowerAction.includes('20 min')) return 1200;
-    if (lowerAction.includes('30-min') || lowerAction.includes('30 min')) return 1800;
-
-    // Default durations based on action complexity
-    if (lowerAction.includes('timer') || lowerAction.includes('focused') || lowerAction.includes('work')) {
-      return 600; // 10 minutes for work sessions
-    }
-    if (lowerAction.includes('breath') || lowerAction.includes('sit') || lowerAction.includes('quietly')) {
-      return 120; // 2 minutes for mindfulness
-    }
-    if (lowerAction.includes('write') || lowerAction.includes('list') || lowerAction.includes('draw')) {
-      return 300; // 5 minutes for planning/creative tasks
-    }
-
-    // Default to 5 minutes for most actions
-    return 300;
-  };
   if (loading) {
     return <div className="min-h-screen flex items-center justify-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>

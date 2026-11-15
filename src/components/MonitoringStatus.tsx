@@ -113,6 +113,9 @@ export const MonitoringStatus = () => {
             <p className="text-sm text-muted-foreground">
               FlowFocus needs Usage Access permission to provide mindful nudges while you use other apps.
             </p>
+            <p className="text-xs text-muted-foreground">
+              If Settings does not show FlowFocus, open Special app access → Usage access, select FlowFocus, and allow usage access. On OnePlus, the first screen may be a general settings list; return here after enabling it.
+            </p>
             <Button onClick={openUsageAccessSettings} variant="outline" size="sm">
               Open Usage Access Settings
             </Button>

@@ -1,0 +1,1 @@
+- Keep action duration extraction in `src/utils/actionDuration.ts` so page flows and unit tests share one parser.

@@ -296,7 +296,7 @@ public class SystemMonitoringService extends Service {
     handler.post(durationTask);
     
     // Schedule native daily reminders using AlarmManager
-    DailyReminderScheduler.scheduleAllReminders(this);
+    DailyReminderScheduler.ensureRemindersScheduled(this);
     Log.i("FlowFocus", "Scheduled native daily reminders via AlarmManager");
   }
 
