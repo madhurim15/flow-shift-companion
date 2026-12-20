@@ -8,6 +8,10 @@ interface TrialContextType {
   trialStartDate: Date | null;
 }
 
+// Trial lockout is OFF by default during beta so testers keep access.
+// Set VITE_ENFORCE_TRIAL=true at build time to turn it back on for paid plans.
+const ENFORCE_TRIAL = import.meta.env.VITE_ENFORCE_TRIAL === 'true';
+
 const TrialContext = createContext<TrialContextType | undefined>(undefined);
 
 export const useTrialContext = () => {
@@ -37,7 +41,7 @@ export const TrialProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setTrialInfo({
         isInTrial: daysSinceCreation < 14,
         daysRemaining,
-        trialEnded: daysSinceCreation >= 14,
+        trialEnded: ENFORCE_TRIAL && daysSinceCreation >= 14,
         trialStartDate: createdAt
       });
     }
