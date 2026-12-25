@@ -2,6 +2,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
+import { syncTimezone } from '@/utils/syncTimezone';
 
 type AuthContextType = {
   user: User | null;
@@ -69,6 +70,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     return () => subscription.unsubscribe();
   }, []);
+
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) void syncTimezone(userId);
+  }, [userId]);
 
   const signUp = async (email: string, password: string, fullName?: string) => {
     const redirectUrl = `${window.location.origin}/`;

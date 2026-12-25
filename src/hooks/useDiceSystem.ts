@@ -15,6 +15,7 @@ export interface DiceSystemResult {
 
 export interface CompletionResult {
   success: boolean;
+  error?: string;
   completion_type: 'small' | 'medium' | 'big';
   current_streak: number;
   best_streak: number;
@@ -172,6 +173,10 @@ export const useDiceSystem = (): UseDiceSystemReturn => {
       }
 
       const result = data as unknown as CompletionResult;
+
+      if (!result.success) {
+        throw new Error(result.error ?? "Completion was not recorded");
+      }
       
       toast({
         title: "Action Completed!",
