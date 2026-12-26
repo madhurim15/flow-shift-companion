@@ -22,8 +22,25 @@ android {
         targetCompatibility JavaVersion.VERSION_21
     }
     
+    // Release signing is used only when a keystore and its password are provided (CI).
+    def releaseKeystore = file('keystore.jks')
+    def signRelease = releaseKeystore.exists() && System.getenv('ANDROID_KEYSTORE_PASSWORD')
+    if (signRelease) {
+        signingConfigs {
+            release {
+                storeFile releaseKeystore
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (signRelease) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
